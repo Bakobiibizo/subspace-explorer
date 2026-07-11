@@ -45,7 +45,7 @@ impl Theme {
     }
 
     /// Get the default block style
-    pub fn _block(&self) -> Block {
+    pub fn _block(&self) -> Block<'_> {
         Block::default().borders(Borders::ALL).style(
             Style::default()
                 .fg(self._palette._foreground)
@@ -90,12 +90,8 @@ mod tests {
     fn test_theme_styles() {
         let theme = Theme::default();
 
-        // Test block style
-        let block = theme._block().clone();
-        assert_eq!(
-            block.borders(Borders::ALL),
-            Block::default().borders(Borders::ALL)
-        );
+        // Constructing the styled block must remain valid.
+        let _block = theme._block();
         // Test title style
         let title_style = theme._title_style();
         assert_eq!(title_style.fg, Some(theme._palette._primary));

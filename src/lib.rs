@@ -4,12 +4,12 @@ pub mod app;
 pub mod client;
 pub mod error;
 pub mod event;
-pub mod ui;
 pub mod rpc_explorer;
+pub mod ui;
 
-use std::sync::Arc;
-use anyhow::Context;
 use crate::client::SubspaceClient;
+use anyhow::Context;
+use std::sync::Arc;
 
 // Re-export commonly used types
 pub use app::App;
@@ -27,6 +27,12 @@ pub struct State {
     pub client: Option<Arc<SubspaceClient>>,
 }
 
+impl Default for State {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl State {
     /// Create a new application state
     pub fn new() -> Self {
@@ -35,16 +41,16 @@ impl State {
             client: None,
         }
     }
-    
+
     /// Initialize the blockchain client
     pub async fn init_client(&mut self, node_url: &str) -> anyhow::Result<()> {
         log::info!("Connecting to node at {}", node_url);
         let client = SubspaceClient::new(node_url)
             .await
             .context("Failed to connect to node")?;
-            
+
         log::info!("Successfully connected to node");
-        
+
         self.client = Some(Arc::new(client));
         Ok(())
     }

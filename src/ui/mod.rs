@@ -10,16 +10,13 @@ pub use block_view::BlockView;
 pub use status_bar::StatusBar;
 pub use theme::Theme;
 
-use ratatui::{
-    layout::Rect,
-    Frame,
-};
+use ratatui::{layout::Rect, Frame};
 
 /// Re-export common Ratatui types for easier access
 pub mod prelude {
     pub use ratatui::{
         layout::{Alignment, Rect},
-        style::{Color, Style, Modifier},
+        style::{Color, Modifier, Style},
         text::{Line, Span},
         widgets::{Block, Borders, Paragraph, Widget},
         Frame,
@@ -27,7 +24,6 @@ pub mod prelude {
 
     pub use super::*;
 }
-
 
 /// Trait for UI components that can be rendered
 pub trait Draw {

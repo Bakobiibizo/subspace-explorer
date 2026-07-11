@@ -2,9 +2,9 @@
 name = "subspace-explorer"
 version = "0.1.0"
 edition = "2021"
-authors = ["Your Name <your.email@example.com>"]
-description = "A TUI client for exploring the Subspace blockchain"
-license = "MIT OR Apache-2.0"
+authors = ["Micah Arnold"]
+description = "A safe, read-only CLI and TUI for exploring Substrate-compatible chains"
+license = "MIT"
 
 [lib]
 name = "subspace_explorer"
@@ -23,7 +23,6 @@ futures = "0.3.30"
 
 # Substrate/Subspace
 subxt = { version = "0.34.0", features = ["jsonrpsee", "substrate-compat"] }
-subxt-metadata = "0.42.1"
 
 # Utilities
 anyhow = "1.0.81"
@@ -35,8 +34,9 @@ chrono = { version = "0.4.35", features = ["serde", "clock"] }
 thiserror = "1.0.57"
 tracing = "0.1.40"
 tracing-subscriber = { version = "0.3.18", features = ["env-filter"] }
-rand = "0.8"
 hex = "0.4"
+clap = { version = "4.5", features = ["derive", "env"] }
+url = "2.5"
 
 [dev-dependencies]
 # Testing

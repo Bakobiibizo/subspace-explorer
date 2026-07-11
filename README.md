@@ -1,88 +1,53 @@
-# Subspace Explorer TUI
+# Subspace Explorer
 
-A terminal user interface (TUI) for interacting with the Subspace blockchain, built with Rust and Ratatui.
+A safe, read-only command-line and terminal explorer for Substrate-compatible
+chains. It retrieves actual node identity, finalized height, advertised RPC
+methods, and typed SCALE runtime metadata. It never needs a wallet or funds.
 
-## Features
+## Install
 
-- 🚀 Connect to any Substrate-based blockchain
-- 📊 View real-time blockchain data
-- 🔍 Explore blocks and transactions
-- 💰 Manage accounts and balances
-- 🎨 Customizable UI themes
-
-## Installation
-
-### Prerequisites
-
-- Rust (latest stable version)
-- Cargo (Rust's package manager)
-
-### Building from Source
+Rust 1.78 or newer is supported.
 
 ```bash
-# Clone the repository
-git clone https://github.com/yourusername/subspace-explorer.git
-cd subspace-explorer
-
-# Build in release mode
-cargo build --release
-
-# Run the application
-./target/release/subspace-explorer
+cargo install --path .
 ```
 
 ## Usage
 
-```bash
-# Start the application
-subspace-explorer
-
-# Connect to a custom node
-subspace-explorer --node-url ws://localhost:9944
-
-# Enable debug logging
-RUST_LOG=debug subspace-explorer
-```
-
-## Keybindings
-
-- `q`: Quit the application
-- `h`, `j`, `k`, `l`: Navigation
-- `?`: Show help
-
-## Development
-
-### Running Tests
+The default endpoint is a local node at `ws://127.0.0.1:9944`. Remote
+unencrypted WebSocket endpoints are rejected; use `wss://` in production.
 
 ```bash
-cargo test
+subspace-explorer --endpoint wss://rpc.polkadot.io info
+subspace-explorer --endpoint wss://rpc.polkadot.io --output json pallets
+subspace-explorer --endpoint wss://rpc.polkadot.io methods
+subspace-explorer --endpoint wss://rpc.polkadot.io --output json \
+  rpc chain_getHeader --params '[]'
+subspace-explorer --endpoint ws://127.0.0.1:9944 tui
 ```
 
-### Code Formatting
+`SUBSPACE_EXPLORER_ENDPOINT` can supply the endpoint. Every connection and RPC
+call has a timeout (`--timeout`, 10 seconds by default). Raw RPC only permits
+known read-only namespaces. Calls outside that allowlist require the conspicuous
+`rpc --allow-unsafe` opt-in; Subspace Explorer never signs transactions.
+
+Use `--output table` for people and `--output json` for scripts. Run
+`subspace-explorer --help` for the complete interface.
+
+## Compatibility and development
+
+Runtime metadata is decoded dynamically, so different Substrate runtimes do
+not require rebuilding generated bindings. CI is network-independent and needs
+no wallet. An optional live, read-only smoke test is:
 
 ```bash
-cargo fmt
+cargo run -- --endpoint "$SUBSTRATE_RPC_URL" --output json info
 ```
-
-### Linting
 
 ```bash
-cargo clippy -- -D warnings
+cargo fmt --all -- --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test --all-features
 ```
 
-## License
-
-This project is licensed under either of:
-
-- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE) or http://www.apache.org/licenses/LICENSE-2.0)
-- MIT license ([LICENSE-MIT](LICENSE-MIT) or http://opensource.org/licenses/MIT)
-
-## Contributing
-
-Contributions are welcome! Please feel free to submit issues and pull requests.
-
-1. Fork the repository
-2. Create your feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add some amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
+Licensed under MIT.

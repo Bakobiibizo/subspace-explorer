@@ -1,7 +1,7 @@
 //! Main application state and logic for the Subspace Explorer TUI
 
-use std::time::Duration;
 use crate::ui::BlockView;
+use std::time::Duration;
 
 /// Main application state
 #[derive(Debug, Default)]
@@ -50,32 +50,32 @@ impl App {
     pub fn tick_rate(&self) -> Duration {
         self.tick_rate
     }
-    
+
     /// Update the latest block number
     pub fn update_latest_block(&mut self, block_number: u64) {
         self.latest_block = Some(block_number);
     }
-    
+
     /// Get the latest block number
     pub fn latest_block_number(&self) -> u64 {
         self.latest_block.unwrap_or(0)
     }
-    
+
     /// Get the application title
     pub fn title(&self) -> &str {
         &self.title
     }
-    
+
     /// Set connection status
     pub fn set_connected(&mut self, connected: bool) {
         self.connected = connected;
     }
-    
+
     /// Set the chain name
     pub fn set_chain_name(&mut self, name: String) {
         self.chain_name = name;
     }
-    
+
     /// Get the chain name
     pub fn chain_name(&self) -> &str {
         &self.chain_name

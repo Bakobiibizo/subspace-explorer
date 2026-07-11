@@ -7,10 +7,9 @@ use subspace_explorer::{
     State, DEFAULT_NODE_URL,
 };
 
-use anyhow::Result;
-use crossterm::{
-    event::KeyCode,
-};
+use anyhow::{Context, Result};
+use clap::{Parser, Subcommand, ValueEnum};
+use crossterm::event::KeyCode;
 use ratatui::{
     backend::CrosstermBackend,
     layout::{Constraint, Direction, Layout},
@@ -19,12 +18,58 @@ use ratatui::{
 };
 use std::time::Duration;
 
+#[derive(Parser)]
+#[command(version, about)]
+struct Cli {
+    #[arg(long, env = "SUBSPACE_EXPLORER_ENDPOINT", default_value = DEFAULT_NODE_URL)]
+    endpoint: String,
+    #[arg(long, default_value_t = 10)]
+    timeout: u64,
+    #[arg(long)]
+    allow_insecure_remote: bool,
+    #[arg(long, value_enum, default_value_t = Output::Table)]
+    output: Output,
+    #[command(subcommand)]
+    command: Option<Command>,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum Output {
+    Table,
+    Json,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Print node and finalized-chain information.
+    Info,
+    /// List runtime pallets from SCALE metadata.
+    Pallets,
+    /// List JSON-RPC methods advertised by the node.
+    Methods,
+    /// Make an RPC call. Mutating/unknown methods require --allow-unsafe.
+    Rpc {
+        method: String,
+        #[arg(long, default_value = "[]")]
+        params: String,
+        #[arg(long)]
+        allow_unsafe: bool,
+    },
+    /// Launch the interactive terminal UI.
+    Tui,
+}
+
 /// Main entry point for the application
 #[tokio::main]
 async fn main() -> Result<()> {
     // Initialize logging
     pretty_env_logger::init();
     log::info!("Starting Subspace Explorer TUI");
+
+    let cli = Cli::parse();
+    if !matches!(cli.command, None | Some(Command::Tui)) {
+        return run_command(cli).await;
+    }
 
     // Create application state
     let mut state = State::new();
@@ -46,7 +91,7 @@ async fn main() -> Result<()> {
     terminal.hide_cursor()?;
 
     // Initialize blockchain client
-    match state.init_client(DEFAULT_NODE_URL).await {
+    match state.init_client(&cli.endpoint).await {
         Ok(_) => {
             state.app.set_connected(true);
             if let Some(client) = &state.client {
@@ -98,8 +143,8 @@ async fn main() -> Result<()> {
                 .split(f.size());
 
             // Draw header
-            let header = Paragraph::new("Subspace Explorer")
-                .block(Block::default().borders(Borders::ALL));
+            let header =
+                Paragraph::new("Subspace Explorer").block(Block::default().borders(Borders::ALL));
             f.render_widget(header, chunks[0]);
 
             // Draw main content - split into left and right panels
@@ -121,27 +166,28 @@ async fn main() -> Result<()> {
                 block_view.draw(f, content_chunks[1]);
             } else {
                 // Initialize with a default block view if none exists
-                let default_block = BlockView::new(
-                    state.app.latest_block.unwrap_or(0)
-                );
+                let default_block = BlockView::new(state.app.latest_block.unwrap_or(0));
                 default_block.draw(f, content_chunks[1]);
                 state.app.current_block = Some(default_block);
             }
 
             // Draw the status bar
             let status_bar = StatusBar::new(
-                format!("Connected to {} | Block: {}", 
+                format!(
+                    "Connected to {} | Block: {}",
                     state.app.chain_name(),
                     state.app.latest_block_number()
                 ),
-                state.app.connected
+                state.app.connected,
             );
             f.render_widget(status_bar, chunks[2]);
         })?;
 
         // Handle events with a timeout
-        match tokio::time::timeout(Duration::from_millis(100), event_handler.next()).await {
-            Ok(Some(Event::Key(key))) => match key.code {
+        if let Ok(Some(Event::Key(key))) =
+            tokio::time::timeout(Duration::from_millis(100), event_handler.next()).await
+        {
+            match key.code {
                 KeyCode::Char('q') => {
                     log::info!("Quit requested");
                     should_quit = true;
@@ -153,18 +199,10 @@ async fn main() -> Result<()> {
                             Ok(block_number) => {
                                 state.app.latest_block = Some(block_number);
                                 log::info!("Refreshed latest block: #{}", block_number);
-                                
-                                // Update the block view with the latest block details
-                                let mut block_view = BlockView::new(block_number);
-                                // In a real implementation, we would fetch the actual block details here
-                                // For now, we'll just set some placeholder values
-                                block_view.hash = format!("0x{:x}", rand::random::<u64>());
-                                block_view.timestamp = chrono::Local::now().to_rfc2822();
-                                block_view.parent_hash = format!("0x{:x}", rand::random::<u64>());
-                                block_view.state_root = format!("0x{:x}", rand::random::<u64>());
-                                block_view.extrinsics_count = (rand::random::<u8>() % 10) as usize;
-                                
-                                state.app.current_block = Some(block_view);
+
+                                // Never invent chain data: show only the finalized
+                                // height until full block decoding is available.
+                                state.app.current_block = Some(BlockView::new(block_number));
                             }
                             Err(e) => {
                                 log::error!("Failed to fetch latest block: {}", e);
@@ -173,9 +211,7 @@ async fn main() -> Result<()> {
                     }
                 }
                 _ => {}
-            },
-            // Handle other events if needed
-            _ => {}
+            }
         }
     }
 
@@ -192,6 +228,58 @@ async fn main() -> Result<()> {
     Ok(())
 }
 
+async fn run_command(cli: Cli) -> Result<()> {
+    let client = subspace_explorer::client::SubspaceClient::connect(
+        &cli.endpoint,
+        Duration::from_secs(cli.timeout),
+        cli.allow_insecure_remote,
+    )
+    .await?;
+    let value = match cli.command.expect("command checked above") {
+        Command::Info => serde_json::to_value(client.chain_info().await?)?,
+        Command::Pallets => serde_json::to_value(client.pallets())?,
+        Command::Methods => serde_json::to_value(client.rpc_methods().await?)?,
+        Command::Rpc {
+            method,
+            params,
+            allow_unsafe,
+        } => {
+            let params: Vec<serde_json::Value> =
+                serde_json::from_str(&params).context("--params must be a JSON array")?;
+            client.raw_request(&method, &params, allow_unsafe).await?
+        }
+        Command::Tui => unreachable!(),
+    };
+    match cli.output {
+        Output::Json => println!("{}", serde_json::to_string_pretty(&value)?),
+        Output::Table => print_human(&value),
+    }
+    Ok(())
+}
+
+fn print_human(value: &serde_json::Value) {
+    match value {
+        serde_json::Value::Object(map) => {
+            for (key, value) in map {
+                println!("{key:24} {}", scalar(value));
+            }
+        }
+        serde_json::Value::Array(values) => {
+            for value in values {
+                println!("{}", scalar(value));
+            }
+        }
+        value => println!("{}", scalar(value)),
+    }
+}
+
+fn scalar(value: &serde_json::Value) -> String {
+    value
+        .as_str()
+        .map(ToOwned::to_owned)
+        .unwrap_or_else(|| value.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -201,7 +289,7 @@ mod tests {
     #[serial]
     fn test_main_app_initialization() -> Result<()> {
         // This is a simple test to verify the app can be created
-        let app = app::App::new();
+        let app = subspace_explorer::App::new();
         assert!(!app.should_quit);
         Ok(())
     }

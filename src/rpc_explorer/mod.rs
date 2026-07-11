@@ -7,16 +7,16 @@ use serde::{Deserialize, Serialize};
 pub struct RpcParameter {
     pub name: String,
     pub param_type: String, // e.g., "H256", "Option<BlockHash>", "u32", "Bytes"
-    pub is_optional: bool, // True if param_type starts with "Option<"
+    pub is_optional: bool,  // True if param_type starts with "Option<"
     pub description: Option<String>,
 }
 
 /// Represents a callable RPC method.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RpcMethod {
-    pub name: String, // e.g., "getBlock" (the conceptual/short name)
+    pub name: String,                 // e.g., "getBlock" (the conceptual/short name)
     pub json_rpc_method_name: String, // e.g., "chain_getBlock" (the actual RPC string)
-    pub module_name: String, // e.g., "chain"
+    pub module_name: String,          // e.g., "chain"
     pub params: Vec<RpcParameter>,
     pub return_type: String, // e.g., "Block", "Option<H256>"
     pub description: Option<String>,
